@@ -45,6 +45,10 @@ Requires:       libxcb
 Requires:       libxkbcommon
 Requires:       libxkbcommon-x11
 Requires:       zlib
+# Trust store for HTTPS catalog refresh and downloads; libxml2 for PostgreSQL
+# builds that link the system copy (see packaging/deb/build-deb.sh).
+Requires:       ca-certificates
+Requires:       libxml2
 Recommends:     vulkan-loader
 Recommends:     libwayland-client
 Recommends:     mesa-libEGL

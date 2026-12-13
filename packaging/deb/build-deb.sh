@@ -172,7 +172,11 @@ derive_deb_depends() {
   printf '%s' "${joined%, }"
 }
 
-DEPENDS="$(derive_deb_depends "$LOCALITH_BIN" "$GLIBC_FLOOR")"
+# ca-certificates: the catalog refresh and runtime downloads are HTTPS and need a
+# system trust store; minimal images (ubuntu:22.04) do not ship one.
+# libxml2: the PostgreSQL 15-18 builds without a bundled libxml2 link the system
+# copy (libxml2.so.2), so it is a package dependency rather than a runtime surprise.
+DEPENDS="$(derive_deb_depends "$LOCALITH_BIN" "$GLIBC_FLOOR"), ca-certificates, libxml2"
 RECOMMENDS="libvulkan1, libwayland-client0, libegl1"
 
 workdir="$(mktemp -d)"
