@@ -291,6 +291,9 @@ impl DblError {
             Self::ChecksumMismatch { .. } => crate::strings::ERR_CHECKSUM_MISMATCH,
             Self::UnsafeArchive { .. } => crate::strings::ERR_UNSAFE_ARCHIVE,
             Self::Io { .. } => crate::strings::ERR_IO,
+            Self::Network { reason } if is_certificate_failure(reason) => {
+                crate::strings::ERR_NETWORK_CERTIFICATE
+            }
             Self::Network { .. } => crate::strings::ERR_NETWORK,
             Self::Storage { .. } => crate::strings::ERR_STORAGE,
             Self::Engine { .. } => crate::strings::ERR_ENGINE,
@@ -318,8 +321,44 @@ impl DblError {
     }
 }
 
+/// Whether a transport failure text is a TLS certificate-verification failure.
+///
+/// Matches the wording OpenSSL and rustls put into `reqwest` error chains; a
+/// system without a CA bundle reports `unable to get local issuer certificate`
+/// or `UnknownIssuer`. Any other failure keeps the generic network message.
+pub fn is_certificate_failure(reason: &str) -> bool {
+    let lower = reason.to_ascii_lowercase();
+    [
+        "certificate",
+        "unknownissuer",
+        "unknown issuer",
+        "issuer certificate",
+    ]
+    .iter()
+    .any(|marker| lower.contains(marker))
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn certificate_failure_names_the_missing_trust_store() {
+        let cert = DblError::Network {
+            reason: "error sending request: invalid peer certificate: UnknownIssuer".into(),
+        };
+        assert_eq!(cert.code(), CODE_NETWORK);
+        let message = cert.user_message();
+        assert!(message.contains("ca-certificates"), "{message}");
+        assert!(!message.contains("network connection failed"), "{message}");
+    }
+
+    #[test]
+    fn plain_network_failure_keeps_the_generic_message() {
+        let timeout = DblError::Network {
+            reason: "error sending request: operation timed out".into(),
+        };
+        assert!(timeout.user_message().contains("network connection failed"));
+    }
+
     use super::*;
     use crate::strings;
 

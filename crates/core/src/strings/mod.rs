@@ -28,6 +28,9 @@ pub const ERR_UNSAFE_ARCHIVE: &str = "The archive was rejected because it contai
 pub const ERR_IO: &str = "Could not read or write the file.";
 /// `DblError::Network`.
 pub const ERR_NETWORK: &str = "The network connection failed. Check your connection and try again.";
+/// `DblError::Network` when the HTTPS certificate could not be verified, which on a
+/// minimal system usually means the CA bundle (ca-certificates) is not installed.
+pub const ERR_NETWORK_CERTIFICATE: &str = "The secure (HTTPS) connection could not be verified, usually because this system has no CA certificates. Install the ca-certificates package, then try again.";
 /// `DblError::Storage`.
 pub const ERR_STORAGE: &str = "Could not access the local Localith database.";
 pub const ERR_MIGRATION_BLOCKED: &str = "DBLocal is still running on ~/.dblocal. Quit DBLocal first, then start Localith again to migrate your data.";

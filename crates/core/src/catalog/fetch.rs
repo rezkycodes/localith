@@ -67,6 +67,22 @@ pub trait CatalogFetcher {
     ) -> impl Future<Output = Result<RefreshOutcome>> + Send;
 }
 
+/// The reason text for a failed HTTP request, with its cause chain.
+///
+/// `reqwest` prints only its outer message ("error sending request for url"),
+/// so the TLS or socket cause that follows is appended. That cause is what
+/// tells a missing CA bundle apart from a dropped connection.
+fn transport_reason(err: &reqwest::Error) -> String {
+    let mut reason = err.to_string();
+    let mut source = std::error::Error::source(err);
+    while let Some(cause) = source {
+        reason.push_str(": ");
+        reason.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    reason
+}
+
 /// The only production implementation: plain HTTPS GET with a timeout.
 #[derive(Debug, Clone)]
 pub struct HttpCatalogFetcher {
@@ -103,7 +119,7 @@ impl HttpCatalogFetcher {
             }))
             .build()
             .map_err(|err| DblError::Network {
-                reason: err.to_string(),
+                reason: transport_reason(&err),
             })?;
         Ok(Self { client, timeout })
     }
@@ -132,7 +148,7 @@ impl HttpCatalogFetcher {
             request = request.header(reqwest::header::IF_NONE_MATCH, etag);
         }
         let response = request.send().await.map_err(|err| DblError::Network {
-            reason: err.to_string(),
+            reason: transport_reason(&err),
         })?;
 
         if response.status() == reqwest::StatusCode::NOT_MODIFIED {
