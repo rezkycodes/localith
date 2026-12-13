@@ -51,9 +51,14 @@ const POSTGRES_SYSTEM_LIBS: &[RequiredLib] = &[
     },
 ];
 
-/// Runs `postgres --version` from `runtime_dir` and fails with a clear error
-/// when the loader refuses the binary.
+/// On Linux, runs `postgres --version` from `runtime_dir` and fails with a clear
+/// error when the loader refuses the binary. A no-op elsewhere.
 pub(super) fn check_runtime_can_run(runtime_dir: &Path) -> Result<()> {
+    // The glibc and loader failures this probe reports exist only on Linux; the
+    // Windows and macOS builds have no such dependency to check.
+    if !cfg!(target_os = "linux") {
+        return Ok(());
+    }
     let postgres = runtime_dir.join("bin").join(exe_name("postgres"));
     if !postgres.is_file() {
         // A missing binary has its own error at spawn time; only a present one
