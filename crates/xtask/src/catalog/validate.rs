@@ -12,6 +12,7 @@ pub const COMPAT_V2_SCHEMA_VERSION: u32 = 2;
 ///   `license` field) plus every shared invariant from [`validate_document`].
 /// - Any other schema version is rejected.
 pub fn validate_any_schema(document: &CatalogDocument) -> Result<(), String> {
+    check_postgres_linux_floors(document)?;
     match document.schema_version {
         CATALOG_SCHEMA_VERSION => validate_document(document).map_err(|err| err.to_string()),
         COMPAT_V2_SCHEMA_VERSION => validate_compat_v2(document),
@@ -19,6 +20,22 @@ pub fn validate_any_schema(document: &CatalogDocument) -> Result<(), String> {
             "unsupported schema version {other}, expected {COMPAT_V2_SCHEMA_VERSION} or {CATALOG_SCHEMA_VERSION}"
         )),
     }
+}
+
+/// Every Linux PostgreSQL build must state the glibc it needs. The client hides
+/// builds the host cannot run only when that floor is known, so CI refuses a
+/// catalog that lost one (for example after a hand edit).
+fn check_postgres_linux_floors(document: &CatalogDocument) -> Result<(), String> {
+    for artifact in &document.artifacts {
+        if artifact.engine == "postgresql" && artifact.os == "linux" && artifact.min_glibc.is_none()
+        {
+            return Err(format!(
+                "artifact {} has no min_glibc; regenerate the catalog with `cargo xtask catalog build`",
+                artifact.id
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Engines that must never appear in a schema-2 catalog.
@@ -93,6 +110,25 @@ mod tests {
         ));
         let v2_summary = run(v2_path).expect("compat v2 catalog must validate");
         assert!(v2_summary.starts_with("catalog valid: schema 2, "));
+    }
+
+    #[test]
+    fn postgres_linux_build_without_a_floor_is_refused() {
+        let path = Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../catalog/engines-v3.json"
+        ));
+        let mut document: CatalogDocument =
+            serde_json::from_str(&std::fs::read_to_string(path).expect("catalog")).expect("json");
+        validate_any_schema(&document).expect("bundled catalog states every floor");
+        let target = document
+            .artifacts
+            .iter_mut()
+            .find(|a| a.engine == "postgresql" && a.os == "linux")
+            .expect("a linux postgres build");
+        target.min_glibc = None;
+        let err = validate_any_schema(&document).expect_err("missing floor");
+        assert!(err.contains("has no min_glibc"), "{err}");
     }
 
     #[test]

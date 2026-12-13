@@ -157,13 +157,14 @@ fn postgresql_fixture_yields_six_targets_per_version() {
         serde_json::from_str(&read_fixture("postgres-releases.json")).expect("releases");
     let sidecars: BTreeMap<String, String> =
         serde_json::from_str(&read_fixture("postgres-sidecars.json")).expect("sidecars");
+    let measured = measured_catalog(&sidecars, "2.34");
     let mut source = MapSource::new();
     for (path, body) in sidecars {
         source = source.with_text(&format!("https://example.test{path}"), body);
     }
     let wanted = [tv("18.7.0", "18"), tv("17.12.0", "17"), tv("16.16.0", "16")];
     let (versions, artifacts) =
-        postgresql_from_releases(&releases, &wanted, &source).expect("postgres");
+        postgresql_from_releases(&releases, &wanted, &source, Some(&measured)).expect("postgres");
     assert_eq!(versions.len(), 3);
     assert_eq!(artifacts.len(), 18);
     for artifact in &artifacts {
@@ -428,8 +429,8 @@ fn postgres_missing_release_or_asset_is_an_error() {
     for (path, body) in sidecars {
         source = source.with_text(&format!("https://example.test{path}"), body);
     }
-    let err =
-        postgresql_from_releases(&releases, &[tv("99.0.0", "99")], &source).expect_err("missing");
+    let err = postgresql_from_releases(&releases, &[tv("99.0.0", "99")], &source, None)
+        .expect_err("missing");
     assert!(err.to_string().contains("no PostgreSQL release"));
 
     // A release missing an expected asset.
@@ -439,7 +440,7 @@ fn postgres_missing_release_or_asset_is_an_error() {
             .assets
             .retain(|asset| !asset.name.contains("x86_64-unknown-linux-gnu.tar.gz"));
     }
-    assert!(postgresql_from_releases(&broken, &[tv("18.7.0", "18")], &source).is_err());
+    assert!(postgresql_from_releases(&broken, &[tv("18.7.0", "18")], &source, None).is_err());
 }
 
 #[test]
@@ -456,12 +457,14 @@ fn postgres_skips_a_missing_windows_arm64_but_not_other_targets() {
     }
     let sidecars: BTreeMap<String, String> =
         serde_json::from_str(&read_fixture("postgres-sidecars.json")).expect("sidecars");
+    let measured = measured_catalog(&sidecars, "2.34");
     let mut source = MapSource::new();
     for (path, body) in sidecars {
         source = source.with_text(&format!("https://example.test{path}"), body);
     }
-    let (_, artifacts) = postgresql_from_releases(&releases, &[tv("18.7.0", "18")], &source)
-        .expect("windows arm64 may be absent");
+    let (_, artifacts) =
+        postgresql_from_releases(&releases, &[tv("18.7.0", "18")], &source, Some(&measured))
+            .expect("windows arm64 may be absent");
     assert_eq!(artifacts.len(), 5, "one target fewer, the rest kept");
     assert!(
         !artifacts
@@ -487,7 +490,7 @@ fn postgres_rejects_asset_without_sidecar() {
     for (path, body) in sidecars {
         source = source.with_text(&format!("https://example.test{path}"), body);
     }
-    assert!(postgresql_from_releases(&releases, &[tv("18.7.0", "18")], &source).is_err());
+    assert!(postgresql_from_releases(&releases, &[tv("18.7.0", "18")], &source, None).is_err());
 }
 
 #[test]
@@ -788,3 +791,98 @@ fn http_source_rejects_non_https_and_handles_local_responses() {
 
 #[path = "tests_mysql_family.rs"]
 mod mysql_family;
+
+/// A previous catalog that already measured every Linux PostgreSQL build named in
+/// `sidecars` at `floor`. The builder reuses such floors, so these fixtures need
+/// no archive bytes (their recorded checksums are upstream's, not ours).
+pub(crate) fn measured_catalog(
+    sidecars: &BTreeMap<String, String>,
+    floor: &str,
+) -> CatalogDocument {
+    let artifacts = sidecars
+        .iter()
+        .filter(|(path, _)| path.contains("-linux-gnu.tar.gz.sha256"))
+        .filter_map(|(path, body)| {
+            let url = format!("https://example.test{}", path.trim_end_matches(".sha256"));
+            let name = path.rsplit('/').next()?;
+            let version = name.split('-').nth(1)?.to_owned();
+            let arch = if name.contains("aarch64") {
+                "aarch64"
+            } else {
+                "x86_64"
+            };
+            Some(CatalogArtifact {
+                id: format!("postgresql-{version}-linux-{arch}"),
+                engine: "postgresql".to_owned(),
+                version,
+                os: "linux".to_owned(),
+                arch: arch.to_owned(),
+                url,
+                sha256: body.split_whitespace().next()?.to_owned(),
+                size_bytes: 1,
+                format: "tar.gz".to_owned(),
+                strip_prefix: None,
+                min_glibc: Some(floor.to_owned()),
+                variant: None,
+            })
+        })
+        .collect();
+    assemble(Vec::new(), artifacts, None)
+}
+
+#[test]
+fn postgres_linux_floor_is_measured_from_the_archive() {
+    use super::glibc::elf_needing;
+    use super::glibc::tar_gz_with;
+    use sha2::{Digest, Sha256};
+    let archive = tar_gz_with(&[("pg/bin/postgres", &elf_needing("GLIBC_2.34"))]);
+    let sha = hex(&Sha256::digest(&archive));
+    let url = "https://example.test/pg.tar.gz";
+    let source = MapSource::new().with_bytes(url, archive);
+    let floor =
+        super::postgresql::linux_glibc_floor("postgresql-x-linux-x86_64", url, &sha, None, &source)
+            .expect("measured");
+    assert_eq!(floor, "2.34");
+}
+
+#[test]
+fn postgres_linux_floor_refuses_bytes_that_do_not_match_upstream() {
+    use super::glibc::{elf_needing, tar_gz_with};
+    let archive = tar_gz_with(&[("pg/bin/postgres", &elf_needing("GLIBC_2.34"))]);
+    let url = "https://example.test/pg.tar.gz";
+    let source = MapSource::new().with_bytes(url, archive);
+    let wrong = "0".repeat(64);
+    let err = super::postgresql::linux_glibc_floor(
+        "postgresql-x-linux-x86_64",
+        url,
+        &wrong,
+        None,
+        &source,
+    )
+    .expect_err("hash mismatch");
+    assert!(format!("{err:?}").contains("hashes to"), "{err:?}");
+}
+
+#[test]
+fn postgres_linux_floor_reuses_a_measured_value_without_downloading() {
+    // No bytes are registered for the URL, so any download would fail the test.
+    let url = "https://example.test/pg.tar.gz";
+    let sha = "a".repeat(64);
+    let sidecars = BTreeMap::from([(
+        "/pg/18.7.0/postgresql-18.7.0-x86_64-unknown-linux-gnu.tar.gz.sha256".to_owned(),
+        format!("{sha}  postgresql-18.7.0-x86_64-unknown-linux-gnu.tar.gz\n"),
+    )]);
+    let mut previous = measured_catalog(&sidecars, "2.36");
+    previous.artifacts[0].url = url.to_owned();
+    previous.artifacts[0].id = "postgresql-18.7.0-linux-x86_64".to_owned();
+    let source = MapSource::new();
+    let floor = super::postgresql::linux_glibc_floor(
+        "postgresql-18.7.0-linux-x86_64",
+        url,
+        &sha,
+        Some(&previous),
+        &source,
+    )
+    .expect("reused");
+    assert_eq!(floor, "2.36");
+}

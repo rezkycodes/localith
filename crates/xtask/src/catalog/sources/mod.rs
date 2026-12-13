@@ -5,6 +5,7 @@
 //! fixture tests serve recorded responses from a local socket and never touch
 //! the network.
 
+mod glibc;
 mod helpers;
 mod mariadb;
 mod mongodb;
@@ -266,4 +267,4 @@ impl HttpSource {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

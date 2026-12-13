@@ -1,10 +1,14 @@
 //! PostgreSQL builds from `theseus-rs/postgresql-binaries`.
 
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 
-use super::helpers::parse_sha256_sidecar;
+use super::glibc::archive_glibc_floor;
+use super::helpers::{hex, parse_sha256_sidecar};
 use super::tracked::TrackedVersion;
-use super::{Arch, ArchiveFormat, CatalogArtifact, CatalogVersion, Os, Source, SourceError};
+use super::{
+    Arch, ArchiveFormat, CatalogArtifact, CatalogDocument, CatalogVersion, Os, Source, SourceError,
+};
 
 /// One release as reported by the GitHub Releases API.
 #[derive(Debug, Clone, Deserialize)]
@@ -46,10 +50,14 @@ const POSTGRES_TARGETS: [(Os, Arch, &str); 6] = [
 /// PostgreSQL 14 and 15 publish no `windows-aarch64` asset, an unsupported
 /// target is skipped rather than failing the whole build: the picker then just
 /// shows that version as unavailable on Windows arm64.
+///
+/// Every Linux artifact gets its `min_glibc` measured from the archive (see
+/// [`linux_glibc_floor`]), so the client can hide builds the host cannot run.
 pub fn postgresql_from_releases(
     releases: &[GithubRelease],
     wanted: &[TrackedVersion],
     source: &dyn Source,
+    existing: Option<&CatalogDocument>,
 ) -> Result<(Vec<CatalogVersion>, Vec<CatalogArtifact>), SourceError> {
     let mut versions = Vec::new();
     let mut artifacts = Vec::new();
@@ -79,12 +87,18 @@ pub fn postgresql_from_releases(
         });
 
         for (os, arch, triple) in POSTGRES_TARGETS {
+            let target = Target {
+                release,
+                version,
+                os,
+                arch,
+                triple,
+            };
             let artifact = if os == Os::Windows {
-                pg_artifact(release, version, os, arch, triple, "zip", source)?.or(pg_artifact(
-                    release, version, os, arch, triple, "tar.gz", source,
-                )?)
+                pg_artifact(&target, "zip", source, existing)?
+                    .or(pg_artifact(&target, "tar.gz", source, existing)?)
             } else {
-                pg_artifact(release, version, os, arch, triple, "tar.gz", source)?
+                pg_artifact(&target, "tar.gz", source, existing)?
             };
             match artifact {
                 Some(artifact) => artifacts.push(artifact),
@@ -102,15 +116,29 @@ pub fn postgresql_from_releases(
     Ok((versions, artifacts))
 }
 
-fn pg_artifact(
-    release: &GithubRelease,
-    version: &str,
+/// One `(version, os, arch)` target of a release, as named upstream.
+#[derive(Clone, Copy)]
+struct Target<'a> {
+    release: &'a GithubRelease,
+    version: &'a str,
     os: Os,
     arch: Arch,
-    triple: &str,
+    triple: &'a str,
+}
+
+fn pg_artifact(
+    target: &Target<'_>,
     extension: &str,
     source: &dyn Source,
+    existing: Option<&CatalogDocument>,
 ) -> Result<Option<CatalogArtifact>, SourceError> {
+    let Target {
+        release,
+        version,
+        os,
+        arch,
+        triple,
+    } = *target;
     let asset_name = format!("postgresql-{version}-{triple}.{extension}");
     let Some(asset) = release.assets.iter().find(|asset| asset.name == asset_name) else {
         return Ok(None);
@@ -132,9 +160,20 @@ fn pg_artifact(
             "unsupported PostgreSQL archive extension {extension}"
         ))
     })?;
+    let id = format!("postgresql-{version}-{}-{}", os.as_str(), arch.as_str());
+    let min_glibc = match os {
+        Os::Linux => Some(linux_glibc_floor(
+            &id,
+            &asset.browser_download_url,
+            &sha256,
+            existing,
+            source,
+        )?),
+        _ => None,
+    };
 
     Ok(Some(CatalogArtifact {
-        id: format!("postgresql-{version}-{}-{}", os.as_str(), arch.as_str()),
+        id,
         engine: "postgresql".to_owned(),
         version: version.to_owned(),
         os: os.as_str().to_owned(),
@@ -148,7 +187,38 @@ fn pg_artifact(
                 .trim_end_matches(&format!(".{extension}"))
                 .to_owned(),
         ),
-        min_glibc: None,
+        min_glibc,
         variant: None,
     }))
+}
+
+/// The glibc floor (`MAJOR.MINOR`) of one Linux build.
+///
+/// A build already in the previous catalog with the same URL and SHA-256 keeps
+/// its measured floor, so the daily refresh downloads only new builds. Anything
+/// else is downloaded, must hash to the published SHA-256, and is scanned.
+pub(super) fn linux_glibc_floor(
+    id: &str,
+    url: &str,
+    sha256: &str,
+    existing: Option<&CatalogDocument>,
+    source: &dyn Source,
+) -> Result<String, SourceError> {
+    let reused = existing
+        .into_iter()
+        .flat_map(|doc| doc.artifacts.iter())
+        .find(|artifact| artifact.id == id && artifact.url == url && artifact.sha256 == sha256)
+        .and_then(|artifact| artifact.min_glibc.clone());
+    if let Some(floor) = reused {
+        return Ok(floor);
+    }
+    let bytes = source.get_bytes(url)?;
+    let actual = hex(&Sha256::digest(&bytes));
+    if actual != sha256 {
+        return Err(SourceError::new(format!(
+            "{id} archive hashes to {actual}, but upstream publishes {sha256}"
+        )));
+    }
+    let (major, minor) = archive_glibc_floor(&bytes)?;
+    Ok(format!("{major}.{minor}"))
 }

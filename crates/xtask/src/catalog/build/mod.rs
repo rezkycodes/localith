@@ -273,7 +273,34 @@ pub fn build(
     selection: &BuildSelection,
     generated_at: Option<String>,
 ) -> Result<CatalogDocument, String> {
-    build_with_existing(source, selection, generated_at, None)
+    // Fixture archives cannot match upstream checksums, so the bundled catalog
+    // (which holds the measured PostgreSQL glibc floors) stands in as the
+    // previous build: its floors are reused instead of downloaded.
+    let previous = fixture_previous();
+    build_with_existing(source, selection, generated_at, Some(&previous))
+}
+
+/// A previous build whose PostgreSQL Linux floors are already measured, for the
+/// fixture sources (test fixtures only). Built from the same recorded sidecars.
+#[cfg(test)]
+pub fn fixture_previous() -> CatalogDocument {
+    let base = format!("{}/tests/fixtures", env!("CARGO_MANIFEST_DIR"));
+    let sidecars: std::collections::BTreeMap<String, String> = serde_json::from_str(
+        &std::fs::read_to_string(format!("{base}/postgres-sidecars.json")).expect("sidecars"),
+    )
+    .expect("parse sidecars");
+    sources::tests::measured_catalog(&sidecars, "2.34")
+}
+
+/// Writes the fixture previous build to `output`, so the first `build_and_write`
+/// into it reuses the measured floors, as the daily job does (test fixtures only).
+#[cfg(test)]
+pub fn seed_previous(output: &Path) {
+    let previous = fixture_previous();
+    if let Some(parent) = output.parent() {
+        std::fs::create_dir_all(parent).expect("seed dir");
+    }
+    std::fs::write(output, serde_json::to_vec(&previous).expect("encode")).expect("seed");
 }
 
 /// Assembles a catalog, optionally reusing verified `(engine, version, url)`
@@ -295,8 +322,9 @@ pub fn build_with_existing(
             .map_err(|err| err.to_string())?;
         let releases: Vec<sources::GithubRelease> = serde_json::from_str(&releases_text)
             .map_err(|err| format!("PostgreSQL releases JSON: {err}"))?;
-        let (v, a) = sources::postgresql_from_releases(&releases, &selection.postgresql, source)
-            .map_err(|err| err.to_string())?;
+        let (v, a) =
+            sources::postgresql_from_releases(&releases, &selection.postgresql, source, existing)
+                .map_err(|err| err.to_string())?;
         versions.extend(v);
         artifacts.extend(a);
     }
@@ -656,6 +684,7 @@ mod tests {
         let source = FixtureSource::wave_one();
         let dir = tempfile::tempdir().expect("tempdir");
         let output = dir.path().join("nested/catalog/engines.json");
+        seed_previous(&output);
         let summary = build_and_write(
             &source,
             &fixture_selection(),
@@ -689,6 +718,7 @@ mod tests {
         let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000); // 2027-01-15
 
         // First write: no existing file, so today's UTC date is used.
+        seed_previous(&output);
         build_and_write(&source, &fixture_selection(), &output, now).expect("first");
         let first: CatalogDocument =
             serde_json::from_str(&std::fs::read_to_string(&output).expect("read")).expect("parse");
@@ -709,6 +739,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let output = dir.path().join("catalog/engines.json");
         let first_now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000); // 2027-01-15
+        seed_previous(&output);
         build_and_write(&source, &fixture_selection(), &output, first_now).expect("first");
 
         // A different selection changes the document, so the stamp must move.
@@ -909,6 +940,7 @@ mod tests {
         let day1 = SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000); // 2027-01-15
         let day2 = day1 + Duration::from_secs(86_400); // 2027-01-16
 
+        seed_previous(&v3_out);
         build_and_write_with_compat(&source, &fixture_selection(), &v3_out, Some(&v2_out), day1)
             .expect("first write");
         let v3_first: CatalogDocument =

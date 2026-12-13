@@ -48,8 +48,16 @@ that fails validation is never published and never replaces a good cache.
 
 `engines.json` currently contains:
 
-- **PostgreSQL** 18.7.0, 17.12.0 and 16.16.0 from
-  `theseus-rs/postgresql-binaries`, for all six `(os, arch)` targets.
+- **PostgreSQL** 19.0.0, 18.7.0 / 18.6.0, 17.12.0 / 17.11.0, 16.16.0 / 16.15.0,
+  15.20.0 / 15.19.0 and 14.25.0 from `theseus-rs/postgresql-binaries`, for all
+  six `(os, arch)` targets. Each Linux build carries `min_glibc`, measured by
+  the builder from the archive itself: the highest `GLIBC_x.y` that any ELF file
+  in it (including bundled `libstdc++`) requires. The client hides a build whose
+  floor is above the host glibc, so on Ubuntu 22.04 (glibc 2.35) the 2.36 builds
+  are not offered. Builds 15 to 18 for glibc 2.34 need the system `libxml2`,
+  which the `.deb` and `.rpm` packages declare as a dependency. Measured floors
+  are reused for unchanged archives (same URL and SHA-256); a new archive is
+  downloaded once and scanned.
 - **Valkey** 9.2.0, 8.1.12, 8.0.13 and 7.2.16 from `download.valkey.io`, for
   Linux `x86_64` and `aarch64`, in the **`jammy`** build only (glibc >= 2.34).
 - **Redis** 7.4.12 from the official APT repository `https://packages.redis.io/deb`

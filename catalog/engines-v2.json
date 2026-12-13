@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-11-26T00:00:00Z",
+  "generated_at": "2026-12-13T00:00:00Z",
   "source_url": "https://raw.githubusercontent.com/rezkycodes/localith/main/catalog/engines-v2.json",
   "versions": [
     {
@@ -487,7 +487,8 @@
       "sha256": "256ae47d0e9e0e6e22586643e10ed554b54d5679b6f401ef63d09a0fbc3368d2",
       "size_bytes": 40317755,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-19.0.0-aarch64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-19.0.0-aarch64-unknown-linux-gnu",
+      "min_glibc": "2.36"
     },
     {
       "id": "postgresql-19.0.0-linux-x86_64",
@@ -499,7 +500,8 @@
       "sha256": "ec7044fb9e2f1126383a869e463c8028d403d161c6a4a88501f43ca64112b623",
       "size_bytes": 40942674,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-19.0.0-x86_64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-19.0.0-x86_64-unknown-linux-gnu",
+      "min_glibc": "2.36"
     },
     {
       "id": "postgresql-19.0.0-macos-aarch64",
@@ -559,7 +561,8 @@
       "sha256": "6fcf45163aa044fe58597885b0e27c4b1614c53ad088d4d0ebbbfdf5df510eaf",
       "size_bytes": 39931153,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-18.7.0-aarch64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-18.7.0-aarch64-unknown-linux-gnu",
+      "min_glibc": "2.36"
     },
     {
       "id": "postgresql-18.7.0-linux-x86_64",
@@ -571,7 +574,8 @@
       "sha256": "53ca01952cb581145e4fb16b6b3b675da345a82879f350707b9f65863a0642f4",
       "size_bytes": 40530262,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-18.7.0-x86_64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-18.7.0-x86_64-unknown-linux-gnu",
+      "min_glibc": "2.36"
     },
     {
       "id": "postgresql-18.7.0-macos-aarch64",
@@ -631,7 +635,8 @@
       "sha256": "5d2b5e8be9e96bfc3d7f22090057a836ec36d5d092542d8d3b93cc145cf4ee13",
       "size_bytes": 11979851,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-18.6.0-aarch64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-18.6.0-aarch64-unknown-linux-gnu",
+      "min_glibc": "2.34"
     },
     {
       "id": "postgresql-18.6.0-linux-x86_64",
@@ -643,7 +648,8 @@
       "sha256": "bb3d09f876b2383e25a8c9ce09e32d185a03656a23d074f5195542b1b1b3ca61",
       "size_bytes": 12184736,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-18.6.0-x86_64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-18.6.0-x86_64-unknown-linux-gnu",
+      "min_glibc": "2.34"
     },
     {
       "id": "postgresql-18.6.0-macos-aarch64",
@@ -691,7 +697,8 @@
       "sha256": "9b3ca376cbdecb297711f9b09bfe834ae0f7c231042de58b7cb4bb2c0a526301",
       "size_bytes": 39514574,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-17.12.0-aarch64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-17.12.0-aarch64-unknown-linux-gnu",
+      "min_glibc": "2.36"
     },
     {
       "id": "postgresql-17.12.0-linux-x86_64",
@@ -703,7 +710,8 @@
       "sha256": "af316b6e42266ec0a153bdc9194e0b1b5f12c9ce4f0b13d9a96dfca77d9aaecc",
       "size_bytes": 40118562,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-17.12.0-x86_64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-17.12.0-x86_64-unknown-linux-gnu",
+      "min_glibc": "2.36"
     },
     {
       "id": "postgresql-17.12.0-macos-aarch64",
@@ -763,7 +771,8 @@
       "sha256": "abffda09209280ec1502b73720dc4d254fb7fff9a072e324926c600a5b16c221",
       "size_bytes": 11575925,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-17.11.0-aarch64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-17.11.0-aarch64-unknown-linux-gnu",
+      "min_glibc": "2.34"
     },
     {
       "id": "postgresql-17.11.0-linux-x86_64",
@@ -775,7 +784,8 @@
       "sha256": "b7a1ba6bae6499d8296e3e81b0171eecfd1766ca9aaa0057e41ad3e844e5e2e0",
       "size_bytes": 11765174,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-17.11.0-x86_64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-17.11.0-x86_64-unknown-linux-gnu",
+      "min_glibc": "2.34"
     },
     {
       "id": "postgresql-17.11.0-macos-aarch64",
@@ -823,7 +833,8 @@
       "sha256": "05f13472e1da9df11e801fc7b1ad92408ba02fb6af7f7cbaffd346934a5e5b0a",
       "size_bytes": 38844516,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-16.16.0-aarch64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-16.16.0-aarch64-unknown-linux-gnu",
+      "min_glibc": "2.36"
     },
     {
       "id": "postgresql-16.16.0-linux-x86_64",
@@ -835,7 +846,8 @@
       "sha256": "f668fbc685cdcb71d6a82f57035bed7d97b059e2d8a1d3adf317ec36c5e861d2",
       "size_bytes": 39431025,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-16.16.0-x86_64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-16.16.0-x86_64-unknown-linux-gnu",
+      "min_glibc": "2.36"
     },
     {
       "id": "postgresql-16.16.0-macos-aarch64",
@@ -895,7 +907,8 @@
       "sha256": "f6d49ffbaea28cf8732785b18afb75bded905667d4ec8e2308a13a30fe0a24d1",
       "size_bytes": 10897360,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-16.15.0-aarch64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-16.15.0-aarch64-unknown-linux-gnu",
+      "min_glibc": "2.34"
     },
     {
       "id": "postgresql-16.15.0-linux-x86_64",
@@ -907,7 +920,8 @@
       "sha256": "77dd669eda3985ea8be26256f6af28d3c8414152ada713797555bb7423b4486a",
       "size_bytes": 11087052,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-16.15.0-x86_64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-16.15.0-x86_64-unknown-linux-gnu",
+      "min_glibc": "2.34"
     },
     {
       "id": "postgresql-16.15.0-macos-aarch64",
@@ -955,7 +969,8 @@
       "sha256": "e53127a4c665c2a9e3f4c4d32cb01cb23d393706e2a86b7151d570e9d55d17cb",
       "size_bytes": 38283026,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-15.20.0-aarch64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-15.20.0-aarch64-unknown-linux-gnu",
+      "min_glibc": "2.36"
     },
     {
       "id": "postgresql-15.20.0-linux-x86_64",
@@ -967,7 +982,8 @@
       "sha256": "2eec5422941fc12339d86c18542753a6b3ca6822149b18d036a05717d5f58e26",
       "size_bytes": 38821617,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-15.20.0-x86_64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-15.20.0-x86_64-unknown-linux-gnu",
+      "min_glibc": "2.36"
     },
     {
       "id": "postgresql-15.20.0-macos-aarch64",
@@ -1015,7 +1031,8 @@
       "sha256": "50d20ffbd7d864eecc6eab8f854ba5f2e8a4f3e50645753fbf0e5929765e76be",
       "size_bytes": 10633486,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-15.19.0-aarch64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-15.19.0-aarch64-unknown-linux-gnu",
+      "min_glibc": "2.34"
     },
     {
       "id": "postgresql-15.19.0-linux-x86_64",
@@ -1027,7 +1044,8 @@
       "sha256": "556ad48b5e59fec8fd7c732cb86a8b6606eb4890cb1ce4266e7487a51f2ed971",
       "size_bytes": 10808058,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-15.19.0-x86_64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-15.19.0-x86_64-unknown-linux-gnu",
+      "min_glibc": "2.34"
     },
     {
       "id": "postgresql-15.19.0-macos-aarch64",
@@ -1075,7 +1093,8 @@
       "sha256": "c18314d8ff6f44b7b2f2558bd4faec70026d396e04722e8b97f9178ace0ad45c",
       "size_bytes": 29659140,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-14.25.0-aarch64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-14.25.0-aarch64-unknown-linux-gnu",
+      "min_glibc": "2.36"
     },
     {
       "id": "postgresql-14.25.0-linux-x86_64",
@@ -1087,7 +1106,8 @@
       "sha256": "1eec1ed02ee719ba18ebcfbcb536eea76fa543c0f21b1e5cc4c9b089bd7e44bb",
       "size_bytes": 30082078,
       "format": "tar.gz",
-      "strip_prefix": "postgresql-14.25.0-x86_64-unknown-linux-gnu"
+      "strip_prefix": "postgresql-14.25.0-x86_64-unknown-linux-gnu",
+      "min_glibc": "2.36"
     },
     {
       "id": "postgresql-14.25.0-macos-aarch64",
