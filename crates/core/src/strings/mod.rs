@@ -78,6 +78,14 @@ pub fn engine_library_missing(
     text
 }
 
+/// A build needs a system library that no package on this host provides. Used
+/// when a library has no installable package here (Ubuntu 26.04 and libxml2.so.2).
+pub fn engine_library_unavailable(engine: &str, libraries: &str) -> String {
+    format!(
+        "{engine} cannot start because this build needs the system library {libraries}, which this system does not provide. Use the newest build of this series that this host offers, or a series that runs here."
+    )
+}
+
 /// Heading of the Overview banner that spells out why an instance is `Failed`,
 /// and of the notice a failed start/restart leaves: an instance exists and was
 /// being started.

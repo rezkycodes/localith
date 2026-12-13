@@ -271,6 +271,12 @@ impl DblError {
     /// any other field the caller passed in.
     pub fn user_message(&self) -> String {
         if let Self::EngineLibraryMissing(missing) = self {
+            if missing.debian_packages.is_empty() && missing.fedora_packages.is_empty() {
+                return crate::strings::engine_library_unavailable(
+                    missing.engine,
+                    &missing.libraries.join(", "),
+                );
+            }
             return crate::strings::engine_library_missing(
                 missing.engine,
                 &missing.libraries.join(", "),
@@ -504,5 +510,26 @@ mod tests {
         assert!(text.contains(CODE_SECRET));
         assert!(text.contains(crate::strings::ERR_SECRET));
         assert!(!text.contains("hunter2"));
+    }
+}
+
+#[cfg(test)]
+mod unavailable_library_tests {
+    use super::*;
+
+    #[test]
+    fn a_library_with_no_package_here_is_not_sent_to_apt() {
+        let err = DblError::EngineLibraryMissing(Box::new(MissingLibraries {
+            engine: "PostgreSQL",
+            libraries: vec!["libxml2.so.2".into()],
+            debian_packages: Vec::new(),
+            fedora_packages: Vec::new(),
+            doc: None,
+            detail: String::new(),
+        }));
+        let text = err.user_message();
+        assert!(text.contains("libxml2.so.2"), "{text}");
+        assert!(!text.contains("apt install"), "{text}");
+        assert!(!text.contains("dnf install"), "{text}");
     }
 }

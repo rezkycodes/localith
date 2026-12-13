@@ -10,7 +10,7 @@ use std::process::Command;
 
 use crate::engine::shlib::{self, RequiredLib};
 use crate::engine::uri::exe_name;
-use crate::error::{DblError, Result};
+use crate::error::{DblError, MissingLibraries, Result};
 
 /// Shared libraries a PostgreSQL server build may need from the system.
 ///
@@ -79,6 +79,16 @@ pub(super) fn check_runtime_can_run(runtime_dir: &Path) -> Result<()> {
 
 /// The error for a runtime whose server binary failed the `--version` probe.
 pub(super) fn cannot_run_error(output: &str) -> DblError {
+    if output.contains(LIBXML2_SO2) && ubuntu_lacks_libxml2_so2(&host_os_release()) {
+        return DblError::EngineLibraryMissing(Box::new(MissingLibraries {
+            engine: "PostgreSQL",
+            libraries: vec![LIBXML2_SO2.to_owned()],
+            debian_packages: Vec::new(),
+            fedora_packages: Vec::new(),
+            doc: None,
+            detail: output.lines().next().unwrap_or_default().to_owned(),
+        }));
+    }
     if let Some(err) = shlib::loader_failure_error("PostgreSQL", POSTGRES_SYSTEM_LIBS, None, output)
     {
         return err;
@@ -94,6 +104,30 @@ pub(super) fn cannot_run_error(output: &str) -> DblError {
     DblError::Engine {
         reason: format!("the PostgreSQL server binary failed to start: {first}"),
     }
+}
+
+const LIBXML2_SO2: &str = "libxml2.so.2";
+
+/// The host's `/etc/os-release` text; empty when it cannot be read.
+fn host_os_release() -> String {
+    std::fs::read_to_string("/etc/os-release").unwrap_or_default()
+}
+
+/// True on Ubuntu 26.04 and newer, which dropped the `libxml2.so.2` soname.
+fn ubuntu_lacks_libxml2_so2(os_release: &str) -> bool {
+    let field = |key: &str| {
+        os_release
+            .lines()
+            .find_map(|line| line.strip_prefix(key)?.strip_prefix('='))
+            .map(|value| value.trim_matches('"'))
+    };
+    if field("ID") != Some("ubuntu") {
+        return false;
+    }
+    field("VERSION_ID")
+        .and_then(|v| v.split('.').next())
+        .and_then(|major| major.parse::<u32>().ok())
+        .is_some_and(|major| major >= 26)
 }
 
 /// The `MAJOR.MINOR` a loader failure asks for, from a `GLIBC_x.y` version tag.
@@ -119,6 +153,17 @@ mod tests {
         );
         let text = err.to_string();
         assert!(text.contains("libxml2"), "{text}");
+    }
+
+    #[test]
+    fn ubuntu_26_04_has_no_libxml2_so2_package_to_suggest() {
+        let noble = "ID=ubuntu\nVERSION_ID=\"24.04\"\n";
+        let resolute = "NAME=\"Ubuntu\"\nID=ubuntu\nVERSION_ID=\"26.04\"\n";
+        let debian = "ID=debian\nVERSION_ID=\"13\"\n";
+        assert!(!ubuntu_lacks_libxml2_so2(noble));
+        assert!(ubuntu_lacks_libxml2_so2(resolute));
+        assert!(!ubuntu_lacks_libxml2_so2(debian));
+        assert!(!ubuntu_lacks_libxml2_so2(""));
     }
 
     #[test]
