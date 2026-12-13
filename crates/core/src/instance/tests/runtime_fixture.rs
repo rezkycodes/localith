@@ -36,5 +36,12 @@ pub fn plant_runtime_at(dir: &std::path::Path, engine: EngineKey) {
         let path = dir.join(rel);
         std::fs::create_dir_all(path.parent().expect("binary parent")).expect("runtime dir");
         std::fs::write(&path, b"#!/bin/sh\nexit 0\n").expect("runtime binary");
+        // Real runtime binaries are executable; the start path probes them.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
+                .expect("runtime binary mode");
+        }
     }
 }

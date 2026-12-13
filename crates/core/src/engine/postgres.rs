@@ -100,6 +100,7 @@ pub struct PostgresAdapter;
 /// server writes its socket lock into exists and is writable. An over-long path
 /// yields [`SocketDir::Disabled`] (TCP-only) instead of an error.
 pub fn prepare_run(ctx: &RunContext) -> Result<SocketDir> {
+    runtime_check::check_runtime_can_run(&ctx.runtime_dir)?;
     let plan = choose_socket_dir(&socket_dir_for_run(&ctx.run_dir), ctx.port.get());
     if let Some(dir) = plan.path() {
         ensure_socket_dir(dir)?;
@@ -113,6 +114,7 @@ impl EngineAdapter for PostgresAdapter {
     }
 
     fn initialize(&self, ctx: &InitContext) -> Result<()> {
+        runtime_check::check_runtime_can_run(&ctx.runtime_dir)?;
         let runtime_bin = ctx.runtime_dir.join("bin");
         let initdb = runtime_bin.join(exe_name("initdb"));
         let superuser = effective_superuser(ctx);
@@ -743,6 +745,8 @@ fn is_auth_challenge(err: &tokio_postgres::Error) -> bool {
     }
     false
 }
+
+mod runtime_check;
 
 #[cfg(test)]
 mod tests;

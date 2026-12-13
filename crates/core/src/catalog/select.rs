@@ -14,13 +14,16 @@ use crate::model::{Artifact, EngineKey};
 /// `available` is the platform-filtered list, for example
 /// [`crate::model::CatalogSnapshot::artifacts_for`]. Selection rules:
 ///
-/// 1. Artifacts whose `min_glibc` floor is above the host glibc never win.
+/// 1. Artifacts whose `min_glibc` floor is above the host glibc are not
+///    candidates: the build could not start here, so it is not offered. An
+///    artifact with no stated floor stays a candidate.
 /// 2. Among the rest, the newest floor the host satisfies wins, so a modern
 ///    host gets the `noble` build and an older host gets `jammy`.
 /// 3. Without a known host glibc, the lowest floor wins: most compatible.
 ///
 /// Ties break on variant name (`jammy` before `noble`), then id, so the answer
-/// is deterministic for a fixed catalog.
+/// is deterministic for a fixed catalog. `None` means no build of this version
+/// can run on the host.
 pub fn select_artifact<'a>(
     available: &[&'a Artifact],
     engine: EngineKey,
@@ -31,6 +34,7 @@ pub fn select_artifact<'a>(
         .iter()
         .copied()
         .filter(|artifact| artifact.engine() == engine && artifact.version() == version)
+        .filter(|artifact| runs_on(artifact, host_glibc))
         .collect();
     if candidates.is_empty() {
         return None;
@@ -45,6 +49,15 @@ pub fn select_artifact<'a>(
     candidates.first().copied()
 }
 
+/// Whether the host's glibc satisfies the artifact's floor. Unknown floors and
+/// an unknown host glibc both pass: the check only excludes what is known to fail.
+fn runs_on(artifact: &Artifact, host_glibc: Option<(u32, u32)>) -> bool {
+    match (artifact.min_glibc().and_then(parse_glibc), host_glibc) {
+        (Some(floor), Some(host)) => floor <= host,
+        _ => true,
+    }
+}
+
 /// Sort key: lower is better. `None` floors sort above every explicit floor so
 /// a build with an unknown requirement is only used when nothing else exists.
 fn rank(artifact: &Artifact, host_glibc: Option<(u32, u32)>) -> (u8, u32, u32) {
@@ -52,8 +65,7 @@ fn rank(artifact: &Artifact, host_glibc: Option<(u32, u32)>) -> (u8, u32, u32) {
         return (2, u32::MAX, u32::MAX);
     };
     match host_glibc {
-        Some(host) if floor <= host => (0, u32::MAX - floor.0, u32::MAX - floor.1),
-        Some(_) => (3, floor.0, floor.1),
+        Some(_) => (0, u32::MAX - floor.0, u32::MAX - floor.1),
         None => (1, floor.0, floor.1),
     }
 }
@@ -90,6 +102,27 @@ mod tests {
             artifact = artifact.with_variant(variant);
         }
         if let Some(floor) = floor {
+            artifact = artifact.with_min_glibc(floor);
+        }
+        artifact
+    }
+
+    /// A Linux x86_64 PostgreSQL artifact with the given version and glibc floor
+    /// (an empty floor means the catalog does not state one).
+    fn artifact_for(engine: EngineKey, version: &str, floor: &str) -> Artifact {
+        let mut artifact = Artifact::new(
+            format!("postgresql-{version}-linux-x86_64"),
+            engine,
+            version,
+            Os::Linux,
+            Arch::X86_64,
+            format!("https://example.test/{version}.tar.gz"),
+            "0123456789abcdef".repeat(4),
+            10,
+            ArchiveFormat::TarGz,
+        )
+        .expect("valid artifact");
+        if !floor.is_empty() {
             artifact = artifact.with_min_glibc(floor);
         }
         artifact
@@ -151,12 +184,40 @@ mod tests {
     }
 
     #[test]
-    fn a_host_below_every_floor_still_gets_a_build() {
+    fn a_host_below_every_floor_gets_no_build() {
+        // A build linked against a newer glibc cannot start here, so it is not
+        // offered: the view hides the version and create reports it unavailable.
         let builds = valkey_builds();
         let available: Vec<&Artifact> = builds.iter().collect();
-        let picked = select_artifact(&available, EngineKey::Valkey, "9.2.0", Some((2, 31)))
-            .expect("closest build");
-        assert_eq!(picked.id(), "valkey-jammy");
+        assert!(select_artifact(&available, EngineKey::Valkey, "9.2.0", Some((2, 31))).is_none());
+    }
+
+    #[test]
+    fn postgres_build_needing_a_newer_glibc_is_hidden_on_an_older_host() {
+        // Ubuntu 22.04 has glibc 2.35: the 2.36 build is excluded, the 2.34 one runs.
+        let newer = artifact_for(EngineKey::Postgresql, "15.20.0", "2.36");
+        let older = artifact_for(EngineKey::Postgresql, "15.19.0", "2.34");
+        let builds = [newer, older];
+        let available: Vec<&Artifact> = builds.iter().collect();
+        assert!(
+            select_artifact(&available, EngineKey::Postgresql, "15.20.0", Some((2, 35))).is_none()
+        );
+        assert_eq!(
+            select_artifact(&available, EngineKey::Postgresql, "15.19.0", Some((2, 35)))
+                .expect("2.34 build runs on 2.35")
+                .id(),
+            "postgresql-15.19.0-linux-x86_64"
+        );
+    }
+
+    #[test]
+    fn a_build_without_a_known_floor_stays_eligible_on_any_host() {
+        let unknown = artifact_for(EngineKey::Postgresql, "15.19.0", "");
+        let builds = [unknown];
+        let available: Vec<&Artifact> = builds.iter().collect();
+        assert!(
+            select_artifact(&available, EngineKey::Postgresql, "15.19.0", Some((2, 31))).is_some()
+        );
     }
 
     #[test]
