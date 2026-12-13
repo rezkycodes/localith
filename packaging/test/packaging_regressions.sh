@@ -176,7 +176,7 @@ if [ -x "$real_bin" ] && command -v readelf >/dev/null 2>&1 && command -v dpkg-d
       deps="$(dpkg-deb -f "$deb_file" Depends)"
       assert_contains "$deps" "libc6 (>= ${real_glibc})" "F3: deb Depends contains computed libc floor"
       assert_contains "$deps" "ca-certificates" "LTH-3002: deb Depends contains ca-certificates"
-      assert_contains "$deps" "libxml2" "PG-glibc: deb Depends contains libxml2 for PostgreSQL 15-18"
+      assert_contains "$deps" "libxml2 | libxml2-16" "PG-glibc: deb Depends accepts libxml2 or libxml2-16 (Ubuntu 26.04)"
       recs="$(dpkg-deb -f "$deb_file" Recommends)"
       assert_contains "$recs" "libvulkan1" "F4: deb Recommends includes libvulkan1"
       assert_contains "$recs" "libwayland-client0" "F4: deb Recommends includes libwayland-client0"

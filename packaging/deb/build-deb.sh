@@ -176,7 +176,9 @@ derive_deb_depends() {
 # system trust store; minimal images (ubuntu:22.04) do not ship one.
 # libxml2: the PostgreSQL 15-18 builds without a bundled libxml2 link the system
 # copy (libxml2.so.2), so it is a package dependency rather than a runtime surprise.
-DEPENDS="$(derive_deb_depends "$LOCALITH_BIN" "$GLIBC_FLOOR"), ca-certificates, libxml2"
+# Ubuntu 26.04 ships the library as libxml2-16 and has no libxml2 candidate, so the
+# dependency is an alternative: a plain libxml2 dependency makes the deb uninstallable there.
+DEPENDS="$(derive_deb_depends "$LOCALITH_BIN" "$GLIBC_FLOOR"), ca-certificates, libxml2 | libxml2-16"
 RECOMMENDS="libvulkan1, libwayland-client0, libegl1"
 
 workdir="$(mktemp -d)"
