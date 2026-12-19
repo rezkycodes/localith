@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "generated_at": "2026-12-13T00:00:00Z",
+  "generated_at": "2026-12-19T00:00:00Z",
   "source_url": "https://raw.githubusercontent.com/rezkycodes/localith/main/catalog/engines-v3.json",
   "versions": [
     {
@@ -196,11 +196,11 @@
     },
     {
       "engine": "rustfs",
-      "version": "1.0.7",
+      "version": "1.1.0",
       "major_line": "1",
-      "release_date": "2026-11-26",
+      "release_date": "2026-12-18",
       "eol": false,
-      "line": "1.0",
+      "line": "1.1",
       "license": "Apache-2.0"
     },
     {
@@ -1326,36 +1326,36 @@
       "variant": "jammy"
     },
     {
-      "id": "rustfs-1.0.7-linux-aarch64",
+      "id": "rustfs-1.1.0-linux-aarch64",
       "engine": "rustfs",
-      "version": "1.0.7",
+      "version": "1.1.0",
       "os": "linux",
       "arch": "aarch64",
-      "url": "https://github.com/rustfs/rustfs/releases/download/1.0.7/rustfs-linux-aarch64-musl-v1.0.7.zip",
-      "sha256": "e2c6d45105dd05df2f35547fbebfacf40dfba6ec4f8c31b86e30934faea79e76",
-      "size_bytes": 103469869,
+      "url": "https://github.com/rustfs/rustfs/releases/download/1.1.0/rustfs-linux-aarch64-musl-v1.1.0.zip",
+      "sha256": "5677ac0ffcfbdf25a43242194afbe9d0f5f36a3f9d834deb75f3571b60cde1c5",
+      "size_bytes": 227168757,
       "format": "zip"
     },
     {
-      "id": "rustfs-1.0.7-linux-x86_64",
+      "id": "rustfs-1.1.0-linux-x86_64",
       "engine": "rustfs",
-      "version": "1.0.7",
+      "version": "1.1.0",
       "os": "linux",
       "arch": "x86_64",
-      "url": "https://github.com/rustfs/rustfs/releases/download/1.0.7/rustfs-linux-x86_64-musl-v1.0.7.zip",
-      "sha256": "c90a40ba8cdc1468c71029a4d65fdd13449720183d3a8e00bc61ab09fcd448a5",
-      "size_bytes": 112388130,
+      "url": "https://github.com/rustfs/rustfs/releases/download/1.1.0/rustfs-linux-x86_64-musl-v1.1.0.zip",
+      "sha256": "13774255d281bd54e0b8d44c63dc9e6923b64fe347eedfd23a2177733a108018",
+      "size_bytes": 256709128,
       "format": "zip"
     },
     {
-      "id": "rustfs-1.0.7-windows-x86_64",
+      "id": "rustfs-1.1.0-windows-x86_64",
       "engine": "rustfs",
-      "version": "1.0.7",
+      "version": "1.1.0",
       "os": "windows",
       "arch": "x86_64",
-      "url": "https://github.com/rustfs/rustfs/releases/download/1.0.7/rustfs-windows-x86_64-v1.0.7.zip",
-      "sha256": "d8f58a799836d964bd16440a042028d870130288b7c0c0924471983027d8dce8",
-      "size_bytes": 121635959,
+      "url": "https://github.com/rustfs/rustfs/releases/download/1.1.0/rustfs-windows-x86_64-v1.1.0.zip",
+      "sha256": "4252b25f06682cd08de9b4a97ed5aed95dad3fa0c8cb0cf46b7f08a7276ac664",
+      "size_bytes": 222638299,
       "format": "zip"
     },
     {
